@@ -1,4 +1,4 @@
-# <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -115,6 +115,10 @@
       const [iframeOrigin, setIframeOrigin] = useState('');
       const [isCopied, setIsCopied] = useState(false);
       const [isForbiddenDomain, setIsForbiddenDomain] = useState(false);
+      
+      // Dynamic creation of Google Tasks
+      const [newGTaskTitle, setNewGTaskTitle] = useState('');
+      const [isAddingGTask, setIsAddingGTask] = useState(false);
 
       // Audio State
       const [audioMode, setAudioMode] = useState('DIRECT'); // 'YOUTUBE' or 'DIRECT'
@@ -283,6 +287,39 @@
           setGTasksError("Tasks retrieval failed: " + err.message);
         } finally {
           setIsLoadingGTasks(false);
+        }
+      };
+
+      // Create a Google Task dynamically
+      const handleAddGoogleTask = async (e) => {
+        e.preventDefault();
+        if (!newGTaskTitle.trim() || !selectedGListId || !googleAccessToken) return;
+        setIsAddingGTask(true);
+        setGTasksError('');
+
+        try {
+          const res = await fetch(`https://tasks.googleapis.com/tasks/v1/lists/${selectedGListId}/tasks`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${googleAccessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              title: newGTaskTitle.trim()
+            })
+          });
+          const data = await res.json();
+          if (data.error) {
+            setGTasksError("Failed to add task: " + data.error.message);
+          } else {
+            // Append newly created task to local list feed
+            setGTasks(prev => [{ id: data.id, title: data.title, done: false }, ...prev]);
+            setNewGTaskTitle('');
+          }
+        } catch (err) {
+          setGTasksError("Write operation runtime error: " + err.message);
+        } finally {
+          setIsAddingGTask(false);
         }
       };
 
@@ -575,6 +612,29 @@
                             </button>
                           </div>
                         </div>
+
+                        {/* Interactive Google Task Creator Form */}
+                        <form onSubmit={handleAddGoogleTask} className="flex gap-2">
+                          <input 
+                            type="text" 
+                            value={newGTaskTitle}
+                            onChange={(e) => setNewGTaskTitle(e.target.value)}
+                            placeholder="Add objective to Google Tasks..."
+                            className="flex-grow bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500 transition-colors text-white font-mono"
+                            disabled={isAddingGTask}
+                          />
+                          <button 
+                            type="submit" 
+                            disabled={isAddingGTask}
+                            className="bg-cyan-500/10 text-cyan-400 border border-cyan-500/50 p-2 rounded-lg hover:bg-cyan-500/20 transition-colors flex items-center justify-center min-w-[40px]"
+                          >
+                            {isAddingGTask ? (
+                              <span className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></span>
+                            ) : (
+                              <Plus className="w-5 h-5" />
+                            )}
+                          </button>
+                        </form>
 
                         {/* Tasks Renderer */}
                         <div className="flex-grow overflow-y-auto space-y-2 pr-2" style={{ maxHeight: '250px' }}>
